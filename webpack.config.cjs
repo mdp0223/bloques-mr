@@ -9,8 +9,17 @@ module.exports = {
 		index: './src/index.js',
 	},
 	devServer: {
-		static: {
-			directory: path.join(__dirname, 'dist'),
+		static: [
+			{
+				directory: path.join(__dirname, 'dist'),
+			},
+			{
+				directory: path.resolve(__dirname, '../shared'),
+				publicPath: '/shared',
+			},
+		],
+		headers: {
+			'Access-Control-Allow-Origin': '*',
 		},
 		host: '0.0.0.0',
 		server: 'https',

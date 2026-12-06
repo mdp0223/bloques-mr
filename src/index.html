@@ -1,48 +1,205 @@
-<!-- 
-  Copyright (c) Meta Platforms, Inc. and affiliates.
-
-  This source code is licensed under the MIT license found in the
-  LICENSE file in the root directory of this source tree.
--->
 <!doctype html>
-<html lang="en">
+<html lang="es-AR">
 	<head>
-		<title>WebXR First Steps</title>
+		<title>🧱 Bloques MR — Meta Quest 3</title>
 		<meta charset="utf-8" />
-		<meta
-			name="viewport"
-			content="width=device-width, initial-scale=1.0, user-scalable=no"
-		/>
-	</head>
-	<body style="margin: 0">
-		<div
-			style="
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+		<style>
+			:root { color-scheme: dark; }
+			* { box-sizing: border-box; }
+			html, body {
+				margin: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+				background: #131722;
+				color: #f8fafc;
+				font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+			}
+			#canvas-host {
 				position: fixed;
-				top: 10px;
-				width: 100vw;
+				inset: 0;
+			}
+			#overlay-bar {
+				position: fixed;
+				top: 12px;
+				left: 12px;
+				right: 12px;
+				z-index: 10;
 				display: flex;
 				flex-direction: column;
-				justify-content: center;
+				gap: 8px;
+				pointer-events: none;
+			}
+			.bar-row {
+				display: flex;
+				flex-wrap: wrap;
 				align-items: center;
-				color: white;
-			"
-		>
-			<div>
-				WebXR First Steps Tutorial -&nbsp;
-				<a href="https://github.com/meta-quest/webxr-first-steps">GitHub</a
-				>&nbsp;|&nbsp;<a
-					href="https://raw.githubusercontent.com/meta-quest/webxr-first-steps/main/LICENSE"
-					>MIT License</a
-				>
-			</div>
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.bar-group {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				pointer-events: auto;
+			}
+			.btn {
+				background: rgba(20, 26, 40, 0.9);
+				color: #f8fafc;
+				border: 1.5px solid #334155;
+				border-radius: 12px;
+				padding: 9px 13px;
+				font-size: 14px;
+				font-weight: 800;
+				cursor: pointer;
+				text-decoration: none;
+			}
+			.btn:hover { border-color: #38bdf8; }
+			.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+			.btn.primary { background: linear-gradient(135deg, #10b981, #0284c7); border-color: transparent; }
+			.btn.accent { background: #2563eb; border-color: #3b82f6; }
+			.pill {
+				background: rgba(20, 26, 40, 0.86);
+				border: 1px solid #334155;
+				border-radius: 999px;
+				padding: 6px 12px;
+				font-size: 13px;
+				font-weight: 700;
+				color: #cbd5e1;
+			}
+			.btn.is-recommended {
+				box-shadow: 0 0 0 2px #4ade80, 0 6px 18px rgba(74, 222, 128, 0.28);
+			}
+			.btn:focus-visible {
+				outline: 2px solid #38bdf8;
+				outline-offset: 2px;
+			}
+			.light-banner {
+				pointer-events: auto;
+				max-width: 680px;
+				background: rgba(15, 23, 42, 0.92);
+				border: 1.5px solid #334155;
+				border-radius: 14px;
+				padding: 10px 12px;
+				backdrop-filter: blur(8px);
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+			.light-banner[hidden] { display: none; }
+			.light-banner.tone-danger { border-color: #fb7185; }
+			.light-banner.tone-warn { border-color: #f59e0b; }
+			.light-banner.tone-info { border-color: #38bdf8; }
+			.light-banner.tone-good { border-color: #4ade80; }
+			.light-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+			.light-meta {
+				display: flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 8px;
+				font-size: 13px;
+				font-weight: 800;
+			}
+			.light-src {
+				font-size: 11px;
+				font-weight: 700;
+				color: #94a3b8;
+				border: 1px solid #334155;
+				border-radius: 999px;
+				padding: 2px 8px;
+			}
+			.light-meter-row {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.light-meter {
+				flex: 1;
+				height: 8px;
+			}
+			.light-score {
+				font-size: 12px;
+				font-weight: 800;
+				color: #94a3b8;
+				font-variant-numeric: tabular-nums;
+			}
+			.light-copy {
+				margin: 0;
+				font-size: 12.5px;
+				line-height: 1.4;
+				color: #e2e8f0;
+			}
+			.light-copy small {
+				display: block;
+				margin-top: 2px;
+				color: #94a3b8;
+				font-size: 12px;
+			}
+			.light-actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 6px;
+			}
+			.btn-sm {
+				padding: 6px 10px;
+				font-size: 12.5px;
+				border-radius: 10px;
+				min-height: 34px;
+			}
+			.btn-sm[hidden] { display: none; }
+		</style>
+	</head>
+	<body>
+		<div id="canvas-host"></div>
 
-			<div>
-				Copyright © Meta Platforms, Inc |
-
-				<a href="https://opensource.fb.com/legal/terms/">Terms</a>&nbsp;|&nbsp;
-				<a href="https://opensource.fb.com/legal/privacy/">Privacy</a>
+		<div id="overlay-bar">
+			<div class="bar-row">
+				<div class="bar-group">
+					<a class="btn" href="/">← Volver al índice</a>
+					<span class="pill">🧱 Bloques MR · <span id="hud-count">3 bloques</span></span>
+				</div>
+				<div class="bar-group">
+					<button id="btn-mr" class="btn primary" type="button">🪟 Entrar en MR (Tu habitación)</button>
+					<button id="btn-vr" class="btn accent" type="button">🥽 Entrar en VR</button>
+				</div>
 			</div>
+			<div class="bar-row">
+				<div class="bar-group">
+					<button id="btn-spawn" class="btn" type="button">➕ Nuevo bloque</button>
+					<button id="btn-shape" class="btn" type="button">🔷 Forma: Cubo</button>
+					<button id="btn-clear" class="btn" type="button">🧹 Limpiar</button>
+					<button id="btn-light-toggle" class="btn" type="button">☀️ Luz</button>
+				</div>
+				<span id="xr-status" class="pill">Cargando WebXR…</span>
+			</div>
+			<section id="light-banner" class="light-banner tone-info" aria-label="Análisis de luminosidad">
+				<div class="light-top">
+					<div class="light-meta">
+						<span id="light-badge">💡 Luz moderada</span>
+						<span id="light-source" class="light-src">Estimación horaria</span>
+					</div>
+					<div class="light-actions">
+						<button id="btn-measure-light" class="btn btn-sm" type="button">☀️ Medir luz</button>
+						<button id="btn-light-cta" class="btn btn-sm accent" type="button" hidden></button>
+						<button id="btn-light-hide" class="btn btn-sm" type="button" aria-label="Ocultar aviso de luz">✕</button>
+					</div>
+				</div>
+				<div class="light-meter-row">
+					<meter id="light-meter" class="light-meter" min="0" max="100" low="28" high="85" optimum="62" value="50"></meter>
+					<span id="light-score" class="light-score">50%</span>
+				</div>
+				<div role="status" aria-live="polite">
+					<p id="light-copy" class="light-copy"></p>
+				</div>
+			</section>
 		</div>
-		<script type="module" src="./index.js"></script>
 	</body>
 </html>
