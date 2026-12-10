@@ -4,7 +4,6 @@
  */
 
 import * as THREE from 'three';
-import { XRDevice, metaQuest3 } from 'iwer';
 import {
 	estimateLightFromClock,
 	getBloquesAdvice,
@@ -13,7 +12,6 @@ import {
 	measureRoomLightOnce,
 	startAmbientLightSensor,
 } from './light-advisor.js';
-import { DevUI } from '@iwer/devui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -68,16 +66,24 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 		nativeVR = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
 	}
 
-	// Emulador IWER en PC cuando no hay visor nativo
+	// Emulador IWER en PC cuando no hay visor nativo (lazy-loaded para no inflar Quest 3)
 	if (!nativeAR && !nativeVR) {
-		const xrDevice = new XRDevice(metaQuest3);
-		xrDevice.installRuntime();
-		xrDevice.fovy = (75 / 180) * Math.PI;
-		xrDevice.ipd = 0;
-		window.xrdevice = xrDevice;
-		xrDevice.controllers.right.position.set(0.16, 1.4, -0.38);
-		xrDevice.controllers.left.position.set(-0.16, 1.4, -0.38);
-		new DevUI(xrDevice);
+		try {
+			const [{ XRDevice, metaQuest3 }, { DevUI }] = await Promise.all([
+				import('iwer'),
+				import('@iwer/devui'),
+			]);
+			const xrDevice = new XRDevice(metaQuest3);
+			xrDevice.installRuntime();
+			xrDevice.fovy = (75 / 180) * Math.PI;
+			xrDevice.ipd = 0;
+			window.xrdevice = xrDevice;
+			xrDevice.controllers.right.position.set(0.16, 1.4, -0.38);
+			xrDevice.controllers.left.position.set(-0.16, 1.4, -0.38);
+			new DevUI(xrDevice);
+		} catch (err) {
+			console.warn('[Bloques MR] IWER no disponible:', err);
+		}
 	}
 
 	const container = document.getElementById('canvas-host') || document.body;
@@ -94,12 +100,16 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 	controls.enableDamping = true;
 	controls.update();
 
-	const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+	const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.setSize(window.innerWidth, window.innerHeight);
+	renderer.outputColorSpace = THREE.SRGBColorSpace;
+	renderer.toneMapping = THREE.ACESFilmicToneMapping;
+	renderer.toneMappingExposure = 1.05;
 	renderer.xr.enabled = true;
 	renderer.xr.setReferenceSpaceType('local-floor');
 	renderer.shadowMap.enabled = true;
+	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 	container.appendChild(renderer.domElement);
 
 	const environment = new RoomEnvironment(renderer);
@@ -142,7 +152,7 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 					: i === 0
 						? 'left'
 						: 'right';
-			raySpace.visible = true;
+			raySpace.visible = !isHand;
 			gripSpace.visible = !isHand;
 			controllers[handedness] = {
 				raySpace,
@@ -197,8 +207,12 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 		controllers,
 		isMR: false,
 		virtualBg,
+		xrKit: null,
 		onSessionChange: null,
 		onLightReport: null,
+		get activeSession() {
+			return activeSession;
+		},
 		exitSession() {
 			if (activeSession) {
 				activeSession.end().catch(() => {});
@@ -216,11 +230,19 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 
 	async function startSession(mode) {
 		if (!navigator.xr) return;
-		const optionalFeatures = ['local-floor', 'bounded-floor', 'plane-detection', 'hand-tracking'];
-		if (mode === 'immersive-ar') optionalFeatures.push('light-estimation');
-		const session = await navigator.xr.requestSession(mode, {
-			optionalFeatures,
-		});
+		const sessionInit = globals.xrKit?.buildXRSessionInit
+			? globals.xrKit.buildXRSessionInit(mode, { optionalFeatures: ['plane-detection'] })
+			: {
+					optionalFeatures: [
+						'local-floor',
+						'bounded-floor',
+						'plane-detection',
+						'hand-tracking',
+						'layers',
+						...(mode === 'immersive-ar' ? ['light-estimation', 'mesh-detection', 'depth-sensing'] : []),
+					],
+				};
+		const session = await navigator.xr.requestSession(mode, sessionInit);
 		activeSession = session;
 		xrLightProbe = null;
 		if (mode === 'immersive-ar' && typeof session.requestLightProbe === 'function') {
@@ -249,10 +271,17 @@ export async function init(setupScene = () => {}, onFrame = () => {}) {
 			camera.position.set(0, 1.55, 2.2);
 			controls.target.set(0, 0.8, -0.6);
 			controls.update();
+			globals.xrKit?.onSessionEnd?.();
 			globals.onSessionChange?.(false, false);
 		});
 
 		await renderer.xr.setSession(session);
+		try {
+			renderer.xr.setFoveation?.(1.0);
+		} catch {
+			/* foveation optional */
+		}
+		await globals.xrKit?.onSessionStart?.(session, globals.isMR);
 	}
 
 	const btnMR = document.getElementById('btn-mr');
