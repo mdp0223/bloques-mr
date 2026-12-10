@@ -443,6 +443,17 @@ function setupScene(globals) {
 
 	(async () => {
 		try {
+			const permMod = await import(/* webpackIgnore: true */ '/shared/xr-permissions.js');
+			permMod.mountPermissionsButton({
+				gameId: 'bloques-mr',
+				gameTitle: 'Bloques MR',
+				anchorSelector: '#overlay-bar a[href="/"]',
+			});
+		} catch (err) {
+			console.warn('[bloques-mr] Sin panel de permisos:', err?.message || err);
+		}
+
+		try {
 			sharedMapApi = await import(/* webpackIgnore: true */ '/shared/map-loader.js');
 			sharedMapApi.mountSharedMapHud({
 				onClear: () => {
