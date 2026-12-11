@@ -500,6 +500,25 @@ function setupScene(globals) {
 				floorY: 0,
 				enableLocomotion: false,
 				mapLoader: sharedMapApi,
+				onboardingSteps: [
+					{
+						id: 'spawn',
+						title: 'Creá un bloque',
+						body: 'Presioná el botón A para aparecer un bloque en tu espacio real.',
+						check: (c) => c.anyButtonAPressed,
+					},
+					{
+						id: 'grab',
+						title: 'Agarrá y mové bloques',
+						body: 'Usá Gatillo o Agarre (o puño con manos) para mover y rotar con el joystick.',
+						check: (c) => c.anyTriggerPressed || c.anyGripPressed || c.anyPinch,
+					},
+					{
+						id: 'tools',
+						title: 'Formas y Menú',
+						body: 'B cambia la forma · X borra · Y o palma izquierda abre el Menú Universal.',
+					},
+				],
 				extraMenuActions: [
 					{
 						id: 'spawn',
